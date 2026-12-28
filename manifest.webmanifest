@@ -1,7 +1,6 @@
 {
   "name": "Rumo",
   "short_name": "Rumo",
-  "start_url": "./",
   "display": "standalone",
   "background_color": "#0a1d45",
   "theme_color": "#0a1d45",

@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a1d45">
 <style>
+  [hidden] { display: none !important; }
   html, body { margin: 0; height: 100%; background: #0a1d45; font-family: -apple-system, system-ui, "Segoe UI", sans-serif; }
   #app { position: fixed; inset: 0; padding-top: env(safe-area-inset-top); background: #f6f5f1; }
   #app iframe { border: 0; width: 100%; height: 100%; display: block; }
@@ -43,11 +44,28 @@
   const URL_RUMO = 'https://script.google.com/macros/s/AKfycbwSBWMLVBrqdW4Tms4aht4XeQ2MwOf1F7uSarj0OnfpHUjz-Mk35sIQ51uXhp8yJhlS/exec';
 
   const CHAVE = 'rumo.codigo';
-  const ler = () => { try { return localStorage.getItem(CHAVE) || ''; } catch (e) { return ''; } };
-  const salvar = (v) => { try { localStorage.setItem(CHAVE, v); } catch (e) {} };
+  // O código fica guardado em 3 lugares do celular: no próprio endereço (?c=...), no localStorage e num cookie.
+  // O endereço é o que o iPhone grava ao "Adicionar à Tela de Início", então o app sempre abre com o código.
+  const lerCookie = () => { const m = document.cookie.match(/(?:^|; )rumo_c=([^;]*)/); return m ? decodeURIComponent(m[1]) : ''; };
+  const ler = () => {
+    const q = new URLSearchParams(location.search).get('c');
+    if (q) return q;
+    try { const v = localStorage.getItem(CHAVE); if (v) return v; } catch (e) {}
+    return lerCookie();
+  };
+  const salvar = (v) => {
+    try { localStorage.setItem(CHAVE, v); } catch (e) {}
+    document.cookie = 'rumo_c=' + encodeURIComponent(v) + '; max-age=315360000; path=/; SameSite=Lax; Secure';
+    history.replaceState(null, '', location.pathname + '?c=' + encodeURIComponent(v));
+  };
+  const apagar = () => {
+    try { localStorage.removeItem(CHAVE); } catch (e) {}
+    document.cookie = 'rumo_c=; max-age=0; path=/';
+    history.replaceState(null, '', location.pathname);
+  };
 
   // abrir com #sair apaga o código salvo (para trocar de código)
-  if (location.hash === '#sair') { try { localStorage.removeItem(CHAVE); } catch (e) {} history.replaceState(null, '', location.pathname); }
+  if (location.hash === '#sair') apagar();
 
   function abrir(codigo) {
     const app = document.getElementById('app');
@@ -59,8 +77,8 @@
     document.getElementById('config').hidden = true;
   }
 
-  const salvo = ler();
-  if (salvo) abrir(salvo);
+  const salvo = location.hash === '#sair' ? '' : ler();
+  if (salvo) { salvar(salvo); abrir(salvo); }
   else document.getElementById('config').hidden = false;
 
   document.getElementById('entrar').addEventListener('click', () => {
